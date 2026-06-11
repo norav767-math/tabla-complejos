@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Tabla de números complejos</title>
+<style>
+  :root {
+    --bg: #f7f6f2; --surface: #fff; --border: #e0ddd4; --text: #1a1a18;
+    --muted: #7a7870; --accent: #2a52a0; --accent-light: #e8edf8;
+    --success: #1d7a4f; --success-light: #e4f4ec;
+    --danger: #b03020; --danger-light: #faeae7;
+    --warning: #b06010; --warning-light: #fef3e2;
+    --radius: 10px; --font: 'Georgia', serif; --mono: 'Courier New', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: linear-gradient(180deg,#f7f6f2 0%,#eef1f7 100%);
+    font-family: var(--font); color: var(--text);
+    min-height: 100vh; padding: 1.5rem 1rem;
+  }
+  .container { width: 100%; max-width: 680px; margin: 0 auto; }
+
+  /* ===== VERIFICACIÓN ===== */
+  #pantalla-verificacion header { margin-bottom: 1.4rem; text-align: center; }
+  #pantalla-verificacion header h1 {
+    font-size: 1.5rem; font-weight: normal;
+    background: linear-gradient(90deg,var(--accent),#5a8fd6);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  #pantalla-verificacion header p { font-size: 0.88rem; color: var(--muted); margin-top: 5px; font-family: sans-serif; }
+
+  .panel-verif {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 1.4rem; box-shadow: 0 4px 16px rgba(42,82,160,0.08);
+    border-top: 3px solid var(--accent); max-width: 460px; margin: 0 auto;
+  }
+  .lbl-campo { display: block; font-family: sans-serif; font-size: 0.78rem; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 5px; }
+
+  .selector { position: relative; margin-bottom: 1.1rem; }
+  .selector-display {
+    width: 100%; padding: 12px 14px; font-size: 0.97rem; font-family: sans-serif;
+    border: 1.5px solid var(--border); border-radius: 10px; background: #fdfdfb;
+    cursor: pointer; display: flex; align-items: center; justify-content: space-between;
+    transition: border-color .15s;
+  }
+  .selector-display.placeholder { color: var(--muted); }
+  .selector-display:hover { border-color: var(--accent); }
+  .selector.open .selector-display { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-light); }
+  .selector-display .arrow { transition: transform .15s; color: var(--muted); font-size: 0.8rem; }
+  .selector.open .selector-display .arrow { transform: rotate(180deg); }
+  .selector-panel {
+    position: absolute; top: calc(100% + 5px); left: 0; right: 0;
+    background: #fff; border: 1px solid var(--border); border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.08); max-height: 260px; overflow: hidden;
+    display: flex; flex-direction: column; z-index: 20;
+    opacity: 0; transform: translateY(-6px); pointer-events: none; transition: opacity .15s, transform .15s;
+  }
+  .selector.open .selector-panel { opacity: 1; transform: translateY(0); pointer-events: auto; }
+  .selector-search { padding: 9px; border-bottom: 1px solid var(--border); }
+  .selector-search input { width: 100%; padding: 8px 10px; font-size: 0.93rem; font-family: sans-serif;
+    border: 1px solid var(--border); border-radius: 8px; outline: none; }
+  .selector-search input:focus { border-color: var(--accent); }
+  .selector-list { overflow-y: auto; }
+  .selector-item { padding: 10px 14px; font-family: sans-serif; font-size: 0.93rem; cursor: pointer;
+    border-bottom: 1px solid #f2f0ec; transition: background .1s; }
+  .selector-item:last-child { border-bottom: none; }
+  .selector-item:hover { background: var(--accent-light); }
+  .selector-item.selected { background: var(--accent-light); color: var(--accent); font-weight: bold; }
+  .selector-empty { padding: 12px 14px; font-family: sans-serif; font-size: 0.88rem; color: var(--muted); text-align: center; }
+
+  .input-dni {
+    width: 100%; padding: 12px 14px; font-size: 1.1rem; font-family: var(--mono);
+    letter-spacing: 0.15em; text-align: center; border: 1.5px solid var(--border);
+    border-radius: 10px; margin-bottom: 1.1rem; outline: none; transition: border-color .15s;
+  }
+  .input-dni:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-light); }
+
+  .btn-principal {
+    width: 100%; padding: 13px; border: none; border-radius: 10px;
+    background: var(--accent); color: #fff; font-size: 0.97rem; font-family: sans-serif;
+    font-weight: bold; cursor: pointer; transition: background .15s;
+  }
+  .btn-principal:hover { background: #1e3e80; }
+  .feedback-verif { margin-top: 1rem; font-size: 0.92rem; font-family: sans-serif; min-height: 1.3rem; text-align: center; }
+  .feedback-verif.err { color: var(--danger); }
+
+  .toggle-docente { font-family: sans-serif; font-size: 0.78rem; color: var(--muted);
+    text-align: center; cursor: pointer; margin-top: 1.4rem; text-decoration: underline;
+    max-width: 460px; margin-left: auto; margin-right: auto; display: block; }
+  .panel-docente { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 1.3rem; max-width: 460px; margin: 0.8rem auto 0; }
+  .panel-docente input { width: 100%; padding: 12px 14px; font-size: 0.97rem; font-family: sans-serif;
+    border: 1.5px solid var(--border); border-radius: 10px; margin-bottom: 1rem; outline: none; }
+  .panel-docente input:focus { border-color: var(--accent); }
+  table.doc { width: 100%; border-collapse: collapse; font-family: sans-serif; font-size: 0.82rem; margin-top: 0.8rem; }
+  table.doc th, table.doc td { border: 1px solid var(--border); padding: 5px 7px; text-align: left; }
+  table.doc th { background: var(--bg); }
+  .ok-row { color: var(--success); }
+  footer-tag { display: block; margin-top: 1.6rem; text-align: center; font-family: sans-serif;
+    font-size: 0.76rem; color: var(--muted); font-style: italic; }
+
+  /* ===== ACTIVIDAD ===== */
+  #pantalla-actividad { display: none; }
+  #pantalla-actividad header { margin-bottom: 1.2rem; }
+  #pantalla-actividad header h1 { font-size: 1.4rem; font-weight: normal; }
+  #pantalla-actividad header p { font-size: 0.83rem; color: var(--muted); font-family: sans-serif; margin-top: 3px; }
+
+  .bienvenida {
+    background: var(--success-light); border: 1px solid #a0d8b8; border-radius: var(--radius);
+    padding: 0.8rem 1rem; font-family: sans-serif; font-size: 0.9rem; color: var(--success);
+    margin-bottom: 1.2rem; display: flex; align-items: center; gap: 8px;
+  }
+
+  /* Tabla */
+  .tabla-wrap { overflow-x: auto; margin-bottom: 1.2rem; }
+  table.ejercicio {
+    width: 100%; border-collapse: collapse; font-family: sans-serif; font-size: 0.88rem;
+    background: var(--surface); border-radius: var(--radius); overflow: hidden;
+    box-shadow: 0 2px 10px rgba(42,82,160,0.07);
+  }
+  table.ejercicio th {
+    background: var(--accent); color: #fff; padding: 9px 8px;
+    font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em;
+    font-family: sans-serif; font-weight: normal; text-align: center;
+  }
+  table.ejercicio td {
+    border: 1px solid var(--border); padding: 6px 5px; text-align: center; vertical-align: middle;
+  }
+  table.ejercicio tr:nth-child(even) td { background: #fafaf8; }
+
+  /* Celda dada (no editable) */
+  .celda-dada {
+    font-family: var(--mono); font-size: 0.95rem; color: var(--accent);
+    font-weight: bold; padding: 6px 4px;
+  }
+
+  /* Input de respuesta */
+  .celda-input {
+    width: 100%; min-width: 80px; padding: 6px 5px;
+    font-family: var(--mono); font-size: 0.9rem; text-align: center;
+    border: 1.5px solid var(--border); border-radius: 6px; outline: none;
+    background: #fdfdfb; color: var(--text);
+    transition: border-color .15s, background .15s;
+  }
+  .celda-input:focus { border-color: var(--accent); background: var(--accent-light); }
+  .celda-input.correcto { border-color: var(--success); background: var(--success-light); color: var(--success); }
+  .celda-input.incorrecto { border-color: var(--danger); background: var(--danger-light); color: var(--danger); }
+
+  .btn-verificar {
+    width: 100%; padding: 13px; border: none; border-radius: 10px;
+    background: var(--accent); color: #fff; font-size: 0.97rem; font-family: sans-serif;
+    font-weight: bold; cursor: pointer; transition: background .15s; margin-bottom: 0.8rem;
+  }
+  .btn-verificar:hover { background: #1e3e80; }
+
+  /* Resultado final */
+  .resultado-panel {
+    border-radius: var(--radius); padding: 1.2rem 1.3rem;
+    font-family: sans-serif; margin-bottom: 1rem; display: none;
+  }
+  .resultado-panel.bien { background: var(--success-light); border: 1px solid #a0d8b8; color: var(--success); }
+  .resultado-panel.mal  { background: var(--warning-light); border: 1px solid #f0c070; color: var(--warning); }
+  .resultado-panel h3 { font-size: 1.1rem; margin-bottom: 0.4rem; }
+  .resultado-panel p  { font-size: 0.88rem; }
+
+  .btn-accion {
+    width: 100%; padding: 13px; border: none; border-radius: 10px;
+    font-size: 0.97rem; font-family: sans-serif; font-weight: bold; cursor: pointer;
+    transition: background .15s; display: none;
+  }
+  .btn-accion.reintentar { background: var(--warning); color: #fff; }
+  .btn-accion.reintentar:hover { background: #8a4a08; }
+  .btn-accion.siguiente  { background: var(--success); color: #fff; }
+  .btn-accion.siguiente:hover  { background: #145c3a; }
+
+  /* Hint de formato */
+  .fmt-hint { font-size: 0.72rem; color: var(--muted); font-family: sans-serif; margin-top: 2px; }
+
+  /* Corrección inline debajo de cada input */
+  .correccion { font-size: 0.75rem; font-family: var(--mono); color: var(--success);
+    margin-top: 2px; min-height: 1rem; display: block; }
+
+  /* ===== ANIMACIONES ===== */
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    20% { transform: translateX(-6px); }
+    40% { transform: translateX(6px); }
+    60% { transform: translateX(-4px); }
+    80% { transform: translateX(4px); }
+  }
+  @keyframes pop {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.06); }
+    100% { transform: scale(1); }
+  }
+  .anim-shake { animation: shake 0.4s ease; }
+  .anim-pop   { animation: pop 0.3s ease; }
+
+  /* Confetti canvas */
+  #confetti-canvas {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    pointer-events: none; z-index: 999;
+  }
+</style>
+</head>
+<body>
+<canvas id="confetti-canvas"></canvas>
+<div class="container">
+
+  <!-- ===== PANTALLA 1: VERIFICACIÓN ===== -->
+  <div id="pantalla-verificacion">
+    <header>
+      <h1>Confirmá tu actividad</h1>
+      <p>Buscá tu nombre y escribí los últimos 4 dígitos de tu DNI</p>
+    </header>
+    <div class="panel-verif">
+      <label class="lbl-campo">Tu nombre</label>
+      <div class="selector" id="selector">
+        <div class="selector-display placeholder" id="selector-display" onclick="toggleSelector()">
+          <span id="selector-text">— Elegí tu nombre —</span>
+          <span class="arrow">▾</span>
+        </div>
+        <div class="selector-panel">
+          <div class="selector-search">
+            <input type="text" id="buscar" placeholder="Escribí para buscar..." oninput="filtrarLista()">
+          </div>
+          <div class="selector-list" id="selector-list"></div>
+        </div>
+      </div>
+      <label class="lbl-campo">Últimos 4 dígitos del DNI</label>
+      <input class="input-dni" id="dni" type="text" inputmode="numeric" maxlength="4" placeholder="••••">
+      <button class="btn-principal" onclick="verificar()">Comenzar actividad →</button>
+      <div class="feedback-verif" id="fb-verif"></div>
+    </div>
+
+    <span class="toggle-docente" onclick="document.getElementById('panel-docente').style.display='block';this.style.display='none'">Panel docente</span>
+    <div class="panel-docente" id="panel-docente" style="display:none">
+      <input id="clave" type="password" placeholder="Clave docente">
+      <button class="btn-principal" onclick="verClave()">Ver listado</button>
+      <div id="resultado-docente"></div>
+    </div>
+    <footer-tag>Creado por profe Nora Villagra</footer-tag>
+  </div>
+
+  <!-- ===== PANTALLA 2: ACTIVIDAD ===== -->
+  <div id="pantalla-actividad">
+    <header>
+      <h1>Completá la tabla</h1>
+      <p>Completá las celdas vacías de cada fila.</p>
+    </header>
+
+    <div class="bienvenida" id="bienvenida">
+      <span>👤</span><span>Hola, <strong id="nombre-banner"></strong> — ¡a trabajar!</span>
+    </div>
+
+    <div class="tabla-wrap">
+      <table class="ejercicio" id="tabla-ejercicio">
+        <thead>
+          <tr id="thead-row"></tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+
+
+    <p id="progreso-fila" style="font-family:sans-serif;font-size:0.82rem;color:var(--accent);font-weight:bold;margin-bottom:0.8rem;text-align:right;"></p>
+
+    <button class="btn-verificar" id="btn-verificar" onclick="verificarTabla()">Comprobar</button>
+
+    <div class="resultado-panel" id="resultado-panel">
+      <h3 id="resultado-titulo"></h3>
+      <p id="resultado-desc"></p>
+    </div>
+    <button class="btn-accion" id="btn-accion" onclick="accionFinal()"></button>
+
+  </div>
+
+</div>
+<script>
+// ============================================================
+//  CONFIG
+// ============================================================
+const BIN_ID        = "6a29b6c4f5f4af5e29da3dde";
+const BIN_ID_RACHA  = "6a29fe0cda38895dfeaa39e0";
+const API_KEY       = "$2a$10$kAm9wSJIvdAQf8Zi/VFX2ODMRnJk3.MPKW3cs1hqQlucF5szKK2c2";
+const CLAVE_DOCENTE = "profe123";
+const BIN_KEY       = "tabla_compleja";
+
+const ALUMNOS = [
+  {nombre:"IBAÑEZ, MAITE VALENTINA",            dni:"0395"},
+  {nombre:"GIL FERNANDEZ, URIEL JOSÍAS",         dni:"6447"},
+  {nombre:"CAMPOS BUOZI, LUCAS EDUARDO",         dni:"4410"},
+  {nombre:"ROMERO MATURANO, SANTIAGO NEHUEN",    dni:"4916"},
+  {nombre:"APORTONE, JOAQUÍN",                   dni:"7156"},
+  {nombre:"BARRIONUEVO, TIZIANO BENJAMÍN",       dni:"8188"},
+  {nombre:"BARROS, BENJAMIN GABRIEL",            dni:"8192"},
+  {nombre:"FERNANDEZ OLGUIN, ZOE JAZMÍN",        dni:"8931"},
+  {nombre:"YUDICA SALINAS, UMA MARTINA",         dni:"7870"},
+  {nombre:"MELIMACI NIETO, MATÍAS NICOLÁS",      dni:"4329"},
+  {nombre:"GONZALEZ VARGAS, TOMAS NICOLÁS",      dni:"4358"},
+  {nombre:"DANIELE FERREYRA, BAUTISTA GABRIEL",  dni:"4391"},
+  {nombre:"ROJAS, CANDELA MALENA",               dni:"4616"},
+  {nombre:"DOMINGUEZ, AGOSTINA CONSTANZA",       dni:"4823"},
+  {nombre:"BIRITOS AHUMADA, MÁXIMO DAMIÁN",      dni:"5832"},
+  {nombre:"LOPEZ, LEANDRO URIEL",                dni:"4019"},
+  {nombre:"MILANESE LUCERO, LUCA VALENTÍN",      dni:"5636"},
+  {nombre:"LUPACHINI ANDINO, RENZO FERNANDO",    dni:"5697"},
+  {nombre:"AMPUERO CALDERON, MAYRA NAHIR",       dni:"9606"},
+  {nombre:"OCHOA GUEVARA, MARÍA VICTORIA",       dni:"9914"},
+  {nombre:"NIEVAS GUEVARA, ALVARO LAUTARO",      dni:"2246"},
+  {nombre:"CORREA MAZZA, LUCIO VALENTINO",       dni:"4672"},
+  {nombre:"GÓMEZ, THIAGO BENJAMÍN",              dni:"5781"},
+  {nombre:"LUNA SARACCA, ROCIO GUADALUPE",       dni:"6505"},
+  {nombre:"GONZALEZ MORALES, MELANIE MORENA",    dni:"6471"},
+  {nombre:"ABREGO NIEVAS, THIAGO TIZIANO",       dni:"6906"},
+  {nombre:"CAYO HEREDIA, AGUSTÍN EXEQUIEL",      dni:"8845"},
+  {nombre:"RIQUELME, MARA ABIGAIL",              dni:"0086"},
+  {nombre:"SUBELZA CRUZ, EDSON LEONEL",          dni:"9324"},
+  {nombre:"LY RODRIGUEZ, DIEGO IGNACIO MANUEL",  dni:"0875"}
+];
+
+// ============================================================
+//  SELECTOR
+// ============================================================
+let alumnoSeleccionado = "";
+function renderLista(filtro) {
+  const list = document.getElementById('selector-list');
+  const f = (filtro||'').trim().toLowerCase();
+  const items = ALUMNOS.filter(a => a.nombre.toLowerCase().includes(f));
+  if (!items.length) { list.innerHTML = '<div class="selector-empty">No encontrado.</div>'; return; }
+  list.innerHTML = items.map(a => {
+    const sel = a.nombre === alumnoSeleccionado ? ' selected' : '';
+    return `<div class="selector-item${sel}" onclick="elegirAlumno('${a.nombre.replace(/'/g,"\\'")}')">${a.nombre}</div>`;
+  }).join('');
+}
+function elegirAlumno(nombre) {
+  alumnoSeleccionado = nombre;
+  document.getElementById('selector-text').textContent = nombre;
+  document.getElementById('selector-display').classList.remove('placeholder');
+  toggleSelector(false);
+  document.getElementById('dni').focus();
+}
+function filtrarLista() { renderLista(document.getElementById('buscar').value); }
+function toggleSelector(force) {
+  const sel = document.getElementById('selector');
+  const abrir = force !== undefined ? force : !sel.classList.contains('open');
+  if (abrir) {
+    sel.classList.add('open');
+    document.getElementById('buscar').value = '';
+    renderLista('');
+    setTimeout(() => document.getElementById('buscar').focus(), 50);
+  } else { sel.classList.remove('open'); }
+}
+document.addEventListener('click', e => {
+  const sel = document.getElementById('selector');
+  if (sel && !sel.contains(e.target)) sel.classList.remove('open');
+});
+renderLista('');
+
+// ============================================================
+//  JSONBIN
+// ============================================================
+const URL_BIN = `https://api.jsonbin.io/v3/b/${BIN_ID}`;
+async function leerRegistros() {
+  const r = await fetch(URL_BIN + '/latest', { headers: {'X-Master-Key': API_KEY} });
+  const d = await r.json(); return d.record || {};
+}
+async function guardarRegistros(reg) {
+  await fetch(URL_BIN, {
+    method: 'PUT',
+    headers: {'Content-Type':'application/json','X-Master-Key': API_KEY},
+    body: JSON.stringify(reg)
+  });
+}
+
+
+
+let rachaActual = 0;
+function incrementarRacha() {}
+function resetearRacha() {}
+function cargarRanking() {}
+
+// ============================================================
+//  VERIFICACIÓN DNI
+// ============================================================
+let nombreVerificado = '';
+async function verificar() {
+  const fb = document.getElementById('fb-verif');
+  const nombre = alumnoSeleccionado;
+  const dni = document.getElementById('dni').value.trim();
+  if (!nombre) { fb.textContent='Elegí tu nombre.'; fb.className='feedback-verif err'; return; }
+  if (!/^\d{4}$/.test(dni)) { fb.textContent='Ingresá los 4 dígitos.'; fb.className='feedback-verif err'; return; }
+  const alumno = ALUMNOS.find(a => a.nombre === nombre);
+  if (alumno.dni !== dni) { fb.textContent='DNI incorrecto.'; fb.className='feedback-verif err'; return; }
+  nombreVerificado = nombre;
+  document.getElementById('nombre-banner').textContent = nombre;
+  document.getElementById('pantalla-verificacion').style.display = 'none';
+  document.getElementById('pantalla-actividad').style.display = 'block';
+  generarTabla();
+  cargarRanking();
+}
+
+// ============================================================
+//  PANEL DOCENTE
+// ============================================================
+async function verClave() {
+  const clave = document.getElementById('clave').value;
+  const res = document.getElementById('resultado-docente');
+  if (clave !== CLAVE_DOCENTE) { res.innerHTML='<p style="color:var(--danger);font-family:sans-serif">Clave incorrecta.</p>'; return; }
+  res.innerHTML = '<p style="font-family:sans-serif;color:var(--muted)">Cargando...</p>';
+  try {
+    const reg = await leerRegistros();
+    const datos = reg[BIN_KEY] || {};
+    let html = '<table class="doc"><tr><th>Alumno</th><th>Estado</th><th>Errores</th><th>Intentos</th><th>Fecha</th></tr>';
+    ALUMNOS.forEach(a => {
+      const d = datos[a.nombre];
+      if (d) {
+        const f = new Date(d.fecha).toLocaleString('es-AR');
+        html += `<tr class="ok-row"><td>${a.nombre}</td><td>✓</td><td>${d.errores}</td><td>${d.intentos}</td><td>${f}</td></tr>`;
+      } else {
+        html += `<tr><td>${a.nombre}</td><td>—</td><td></td><td></td><td></td></tr>`;
+      }
+    });
+    html += '</table>';
+    res.innerHTML = html;
+  } catch(e) { res.innerHTML='<p style="color:var(--danger);font-family:sans-serif">Error al cargar.</p>'; }
+}
+
+// ============================================================
+//  GENERACIÓN DE NÚMEROS COMPLEJOS
+// ============================================================
+// Pool amplio para evitar repetición
+const POOL = [
+  {a:3,b:2},{a:-1,b:4},{a:2,b:-3},{a:-4,b:-1},{a:5,b:0},{a:0,b:-3},
+  {a:1,b:5},{a:-3,b:3},{a:4,b:-2},{a:-2,b:-4},{a:0,b:2},{a:6,b:1},
+  {a:-5,b:2},{a:3,b:-4},{a:-1,b:-1},{a:2,b:3},{a:-3,b:0},{a:0,b:4},
+  {a:4,b:1},{a:-2,b:5},{a:1,b:-3},{a:-4,b:2},{a:3,b:-1},{a:-1,b:3},
+  {a:5,b:-2},{a:-3,b:-2},{a:2,b:4},{a:-4,b:3},{a:1,b:1},{a:0,b:-5}
+];
+
+// Los 4 tipos de dato dado: 0=binómica, 1=cartesiana, 2=conjugado, 3=opuesto
+const TIPOS_DADO = [0, 1, 2, 3];
+
+// Formato pedido para conjugado y opuesto: 'bin' o 'cart' — se elige al generar
+let fmtConjugadoPedido = 'bin';
+let fmtOpuestoPedido   = 'bin';
+
+// Orden de columnas: siempre fijo 0=binómica, 1=cartesiana, 2=conjugado, 3=opuesto
+let ordenColumnas = [0, 1, 2, 3];
+
+let filas = []; // array de objetos {a, b, tipoDado}
+let intentos = 0;
+
+function elegirFilas() {
+  const shuffled = [...POOL].sort(() => Math.random() - 0.5);
+  const elegidos = shuffled.slice(0, 3);
+  const tipos = [...TIPOS_DADO].sort(() => Math.random() - 0.5).slice(0, 3);
+  filas = elegidos.map((v, i) => ({ a: v.a, b: v.b, tipoDado: tipos[i] }));
+
+  // Elegir aleatoriamente el formato pedido para conjugado y opuesto
+  fmtConjugadoPedido = Math.random() < 0.5 ? 'bin' : 'cart';
+  fmtOpuestoPedido   = Math.random() < 0.5 ? 'bin' : 'cart';
+
+  // Actualizar encabezados
+  const labels = {
+    0: 'Binómica',
+    1: 'Cartesiana',
+    2: fmtConjugadoPedido === 'bin' ? 'z̄ (binómica)' : 'z̄ (cartesiana)',
+    3: fmtOpuestoPedido   === 'bin' ? '-z (binómica)' : '-z (cartesiana)'
+  };
+  const thead = document.getElementById('thead-row');
+  thead.innerHTML = ordenColumnas.map(c => `<th>${labels[c]}</th>`).join('');
+}
+
+// ============================================================
+//  FORMATEO
+// ============================================================
+function fmtBinomica(a, b) {
+  if (b === 0)  return `${a}`;
+  if (a === 0 && b === 1)  return `i`;
+  if (a === 0 && b === -1) return `−i`;
+  if (a === 0)  return `${b}i`;
+  if (b === 1)  return `${a}+i`;
+  if (b === -1) return `${a}−i`;
+  if (b > 0)    return `${a}+${b}i`;
+  return `${a}${b}i`; // b<0 ya trae el signo
+}
+function fmtCartesiana(a, b) { return `(${a};${b})`; }
+function fmtConjugado(a, b)  {
+  return fmtConjugadoPedido === 'cart' ? fmtCartesiana(a, -b) : fmtBinomica(a, -b);
+}
+function fmtOpuesto(a, b)    {
+  return fmtOpuestoPedido === 'cart' ? fmtCartesiana(-a, -b) : fmtBinomica(-a, -b);
+}
+
+function labelColumna(tipo) {
+  return ['Binómica','Cartesiana','Conjugado','Opuesto'][tipo];
+}
+function valorDado(fila, tipo) {
+  const {a, b} = fila;
+  if (tipo === 0) return fmtBinomica(a, b);
+  if (tipo === 1) return fmtCartesiana(a, b);
+  if (tipo === 2) return fmtConjugado(a, b);
+  return fmtOpuesto(a, b);
+}
+function valorEsperado(fila, col) {
+  const {a, b} = fila;
+  if (col === 0) return fmtBinomica(a, b);
+  if (col === 1) return fmtCartesiana(a, b);
+  if (col === 2) return fmtConjugado(a, b);
+  return fmtOpuesto(a, b);
+}
+
+// ============================================================
+//  PARSEO Y COMPARACIÓN FLEXIBLE
+// ============================================================
+function normalizar(s) {
+  return s.trim()
+    .replace(/\s/g, '')
+    .replace(/−/g, '-')   // guion largo → menos
+    .replace(/\*/g, '')
+    .toLowerCase();
+}
+
+// Parsea binómica: devuelve {a,b} o null
+function parseBin(s) {
+  const n = normalizar(s);
+  // solo real
+  const mR = n.match(/^(-?\d+)$/);
+  if (mR) return {a: parseInt(mR[1]), b: 0};
+  // solo i o -i
+  if (n === 'i')  return {a: 0, b: 1};
+  if (n === '-i') return {a: 0, b: -1};
+  // ni puro
+  const mI = n.match(/^(-?\d+)i$/);
+  if (mI) return {a: 0, b: parseInt(mI[1])};
+  // a+bi completo
+  const mFull = n.match(/^(-?\d+)([+\-])(\d*)i$/);
+  if (mFull) {
+    const a = parseInt(mFull[1]);
+    const bAbs = mFull[3] === '' ? 1 : parseInt(mFull[3]);
+    const b = mFull[2] === '-' ? -bAbs : bAbs;
+    return {a, b};
+  }
+  return null;
+}
+
+// Parsea cartesiana (a;b) o (a,b)
+function parseCart(s) {
+  const n = normalizar(s).replace(/,/g, ';');
+  const m = n.match(/^\((-?\d+);(-?\d+)\)$/);
+  if (m) return {a: parseInt(m[1]), b: parseInt(m[2])};
+  return null;
+}
+
+function esCorrecta(input, fila, col) {
+  const s = normalizar(input);
+  if (s === '') return false;
+  const {a, b} = fila;
+  if (col === 0) { // binómica
+    const p = parseBin(s);
+    return p && p.a === a && p.b === b;
+  }
+  if (col === 1) { // cartesiana
+    const p = parseCart(s);
+    return p && p.a === a && p.b === b;
+  }
+  if (col === 2) { // conjugado
+    if (fmtConjugadoPedido === 'cart') {
+      const p = parseCart(s);
+      return p && p.a === a && p.b === -b;
+    }
+    const p = parseBin(s);
+    return p && p.a === a && p.b === -b;
+  }
+  // opuesto
+  if (fmtOpuestoPedido === 'cart') {
+    const p = parseCart(s);
+    return p && p.a === -a && p.b === -b;
+  }
+  const p = parseBin(s);
+  return p && p.a === -a && p.b === -b;
+}
+
+// ============================================================
+//  RENDER DE LA TABLA
+// ============================================================
+// ============================================================
+//  ESTADO FILA POR FILA
+// ============================================================
+let filaActual = 0;
+let erroresTotal = 0;
+
+function generarTabla() {
+  elegirFilas();
+  intentos++;
+  filaActual = 0;
+  erroresTotal = 0;
+  document.getElementById('resultado-panel').style.display = 'none';
+  document.getElementById('btn-accion').style.display = 'none';
+  document.getElementById('btn-verificar').style.display = 'block';
+  renderFilaActual();
+}
+
+function renderFilaActual() {
+  const tbody = document.getElementById('tbody');
+  tbody.innerHTML = '';
+
+  // Mostrar filas ya completadas (bloqueadas)
+  for (let fi = 0; fi < filaActual; fi++) {
+    const fila = filas[fi];
+    const tr = document.createElement('tr');
+    tr.style.opacity = '0.6';
+    ordenColumnas.forEach(col => {
+      const td = document.createElement('td');
+      td.innerHTML = `<span class="celda-dada">${valorEsperado(fila, col)}</span>`;
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  }
+
+  // Mostrar fila actual para completar
+  if (filaActual < filas.length) {
+    const fila = filas[filaActual];
+    const tr = document.createElement('tr');
+    ordenColumnas.forEach(col => {
+      const td = document.createElement('td');
+      if (col === fila.tipoDado) {
+        td.innerHTML = `<span class="celda-dada">${valorDado(fila, col)}</span>`;
+      } else {
+        td.innerHTML = `
+          <input class="celda-input" id="inp-${col}" type="text" autocomplete="off" autocorrect="off" spellcheck="false">
+          <span class="correccion" id="cor-${col}"></span>`;
+      }
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+
+    // Foco en primer input
+    setTimeout(() => {
+      const primer = tr.querySelector('.celda-input');
+      if (primer) primer.focus();
+    }, 50);
+
+    // Indicador de progreso
+    document.getElementById('progreso-fila').textContent = `Ejercicio ${filaActual + 1} de ${filas.length}`;
+    document.getElementById('btn-verificar').style.display = 'block';
+    document.getElementById('resultado-panel').style.display = 'none';
+    document.getElementById('btn-accion').style.display = 'none';
+  }
+}
+
+// ============================================================
+//  VERIFICACIÓN FILA POR FILA
+// ============================================================
+function verificarTabla() {
+  const fila = filas[filaActual];
+  let errores = 0;
+  let vacias  = 0;
+
+  ordenColumnas.forEach(col => {
+    if (col === fila.tipoDado) return;
+    const inp = document.getElementById(`inp-${col}`);
+    const cor = document.getElementById(`cor-${col}`);
+    if (!inp) return;
+    const val = inp.value.trim();
+    if (val === '') { vacias++; return; }
+    const ok = esCorrecta(val, fila, col);
+    inp.classList.remove('correcto', 'incorrecto');
+    inp.classList.add(ok ? 'correcto' : 'incorrecto');
+    if (!ok) { cor.textContent = '✓ ' + valorEsperado(fila, col); errores++; }
+    else      { cor.textContent = ''; }
+  });
+
+  if (vacias > 0) {
+    const panel = document.getElementById('resultado-panel');
+    panel.className = 'resultado-panel mal';
+    panel.style.display = 'block';
+    document.getElementById('resultado-titulo').textContent = 'Faltan celdas por completar';
+    document.getElementById('resultado-desc').textContent = 'Completá todas las celdas antes de comprobar.';
+    return;
+  }
+
+  erroresTotal += errores;
+
+  if (errores > 0) { sonidoError(); animarTabla('anim-shake'); resetearRacha(); }
+  else             { sonidoCorrecto(); animarTabla('anim-pop'); incrementarRacha(); }
+
+  filaActual++;
+
+  const panel = document.getElementById('resultado-panel');
+  const btn   = document.getElementById('btn-accion');
+  document.getElementById('btn-verificar').style.display = 'none';
+
+  if (filaActual < filas.length) {
+    // Todavía hay más ejercicios
+    panel.className = errores > 0 ? 'resultado-panel mal' : 'resultado-panel bien';
+    panel.style.display = 'block';
+    document.getElementById('resultado-titulo').textContent = errores > 0
+      ? `${errores} ${errores === 1 ? 'respuesta incorrecta' : 'respuestas incorrectas'} ✗`
+      : '¡Correcto! ✓';
+    document.getElementById('resultado-desc').textContent = errores > 0
+      ? 'Revisá las correcciones en rojo.' : '';
+    btn.textContent  = '➡️ Siguiente ejercicio';
+    btn.className    = 'btn-accion siguiente';
+    btn.style.display = 'block';
+  } else {
+    // Terminó los 3 ejercicios → mostrar resultado final
+    mostrarResultadoFinal();
+  }
+}
+
+async function mostrarResultadoFinal() {
+  document.getElementById('btn-verificar').style.display = 'none';
+  document.getElementById('btn-accion').style.display = 'none';
+
+  // 3 filas × 3 celdas a completar = 9 celdas totales
+  const totalCeldas = filas.length * 3;
+  const aciertos    = totalCeldas - erroresTotal;
+  const pct         = Math.round((aciertos / totalCeldas) * 100);
+  const emoji       = pct === 100 ? '🎉' : pct >= 75 ? '😊' : pct >= 50 ? '😐' : '😕';
+  const mensaje     = pct === 100 ? '¡Perfecto! Todo correcto.'
+                    : pct >= 75   ? '¡Muy bien! Seguí así.'
+                    : pct >= 50   ? 'Bien, hay margen para mejorar.'
+                    :               'Seguí practicando, vas a mejorar.';
+
+  const panel = document.getElementById('resultado-panel');
+  panel.className = pct >= 50 ? 'resultado-panel bien' : 'resultado-panel mal';
+  panel.style.display = 'block';
+  panel.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap">
+      <div>
+        <h3 style="margin:0 0 4px;font-size:1.35rem">${emoji} Obtuviste <strong>${pct}%</strong></h3>
+        <p style="margin:0;font-size:0.88rem;opacity:.85">${mensaje}</p>
+      </div>
+      <button onclick="generarTabla()"
+        style="padding:11px 20px;border:none;border-radius:10px;background:#1d7a4f;color:#fff;
+               font-size:0.95rem;font-weight:bold;cursor:pointer;white-space:nowrap;font-family:inherit">
+        💪 Practicar más
+      </button>
+    </div>`;
+
+  document.getElementById('progreso-fila').textContent = '✓ ¡Tabla completada!';
+
+  if (pct === 100) { sonidoPerfecto(); lanzarConfetti(2200); }
+  else              { sonidoCorrecto(); }
+
+  try {
+    const reg = await leerRegistros();
+    if (!reg[BIN_KEY]) reg[BIN_KEY] = {};
+    reg[BIN_KEY][nombreVerificado] = {
+      fecha: new Date().toISOString(),
+      errores: erroresTotal,
+      porcentaje: pct,
+      intentos
+    };
+    await guardarRegistros(reg);
+  } catch(e) { console.error('Error guardando', e); }
+}
+
+// ============================================================
+//  SONIDO (Web Audio API)
+// ============================================================
+function beep(frecuencia, duracion, tipo, volumen) {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.type = tipo || 'sine';
+    osc.frequency.setValueAtTime(frecuencia, ctx.currentTime);
+    gain.gain.setValueAtTime(volumen || 0.3, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duracion);
+    osc.start(ctx.currentTime);
+    osc.stop(ctx.currentTime + duracion);
+  } catch(e) {}
+}
+function sonidoCorrecto() {
+  beep(520, 0.12, 'sine', 0.25);
+  setTimeout(() => beep(660, 0.18, 'sine', 0.2), 110);
+}
+function sonidoError() {
+  beep(220, 0.15, 'sawtooth', 0.2);
+  setTimeout(() => beep(180, 0.2, 'sawtooth', 0.15), 140);
+}
+function sonidoPerfecto() {
+  [0, 100, 200, 320].forEach((t, i) => {
+    const notas = [520, 620, 740, 880];
+    setTimeout(() => beep(notas[i], 0.18, 'sine', 0.22), t);
+  });
+}
+
+// ============================================================
+//  CONFETTI
+// ============================================================
+function lanzarConfetti(duracionMs) {
+  const canvas = document.getElementById('confetti-canvas');
+  const ctx = canvas.getContext('2d');
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+
+  const colores = ['#2a52a0','#1d7a4f','#f0c040','#e05050','#60b0e0','#a060d0'];
+  const particulas = Array.from({length: 90}, () => ({
+    x: Math.random() * canvas.width,
+    y: -10 - Math.random() * 40,
+    r: 4 + Math.random() * 5,
+    color: colores[Math.floor(Math.random() * colores.length)],
+    vx: (Math.random() - 0.5) * 3,
+    vy: 2.5 + Math.random() * 3,
+    rot: Math.random() * Math.PI * 2,
+    vrot: (Math.random() - 0.5) * 0.2
+  }));
+
+  const fin = Date.now() + duracionMs;
+  function frame() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    particulas.forEach(p => {
+      p.x += p.vx; p.y += p.vy; p.rot += p.vrot;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.r, -p.r / 2, p.r * 2, p.r);
+      ctx.restore();
+    });
+    if (Date.now() < fin) requestAnimationFrame(frame);
+    else ctx.clearRect(0, 0, canvas.width, canvas.height);
+  }
+  frame();
+}
+
+function animarTabla(clase) {
+  const tabla = document.getElementById('tabla-ejercicio');
+  tabla.classList.remove('anim-shake', 'anim-pop');
+  void tabla.offsetWidth;
+  tabla.classList.add(clase);
+  setTimeout(() => tabla.classList.remove(clase), 500);
+}
+
+function accionFinal() {
+  renderFilaActual();
+}
+</script>
+</body>
+</html>
